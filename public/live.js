@@ -242,12 +242,12 @@ function updateTileInfo(t) {
   const d = devBySerial(t.serial); if (!d) return;
   const m = d.metrics || {}, a = S.settings.alerts, on = online(d), sel = selected.has(t.serial);
   const batt = m.batt ?? d.battery;
+  const ip = d.transport === 'wifi' ? d.serial.split(':')[0] : d.ip || '';
   const stat = (label, v, cls = '') => (v == null || v === '' ? '' : `<span class="st"><span class="dim">${label}</span> <b class="${cls}">${v}</b></span>`);
   t.el.classList.toggle('sel', sel);
   $('.cap', t.el).innerHTML = `
-    <div class="row"><input type="checkbox" class="tsel" ${sel ? 'checked' : ''}><span class="nm" title="${esc(d.name || d.model)}">${esc(d.name || d.model || d.serial)}</span>
+    <div class="row"><input type="checkbox" class="tsel" ${sel ? 'checked' : ''}><span class="nm" title="${esc(d.serial)}">${esc(d.name || d.model || d.serial)}${ip ? `<span class="ip"> - ${esc(ip)}</span>` : ''}</span>
       <span class="pill s-${esc(d.state)}">${esc(on ? 'online' : d.state)}</span><span class="t-${d.transport}">${d.transport === 'wifi' ? 'Wi-Fi' : 'USB'}</span>${alertsOf(d).map((x) => `<span class="pill s-fail">${x}</span>`).join('')}</div>
-    <div class="row mono dim" title="Serial / address">${esc(d.serial)}</div>
     <div class="row stats">
       ${stat('Batt', batt == null ? null : `${batt}%${m.charging ? ' ⚡' : ''}`, batt <= a.battLow ? 'bad' : batt < 40 ? 'warnc' : '')}
       ${on ? stat('Temp', m.temp == null ? null : m.temp + '°', m.temp >= a.tempMax ? 'bad' : '') : ''}

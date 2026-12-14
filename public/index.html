@@ -57,11 +57,13 @@
   .tile.sel { border-color:var(--acc); box-shadow:0 0 0 1px var(--acc); }
   .tile canvas, .tile img { width:100%; display:block; background:#000; cursor:pointer; aspect-ratio:9/19; object-fit:contain; }
   .tile { align-self:start; }
-  .tile .cap { padding:5px 8px 6px; font-size:12px; display:flex; flex-direction:column; gap:3px; }
+  .tile .cap { padding:3px 7px; font-size:12px; line-height:1.35; display:flex; flex-direction:column; gap:1px; }
   .tile .cap .row { display:flex; align-items:center; gap:6px; flex-wrap:wrap; min-width:0; }
+  .tile .cap .row input { margin:0; }
+  .tile .cap .pill { padding:0 6px; font-size:11px; }
+  .tile .cap .ip { font-weight:400; color:var(--dim); }
   .tile .cap .nm { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; min-width:60px; font-weight:600; }
-  .tile .cap .mono { font-size:11px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:block; }
-  .tile .cap .stats { gap:2px 10px; }
+  .tile .cap .stats { gap:0 9px; margin:0; }
   .tile .cap .st { white-space:nowrap; }
   /* live control window: fills the screen, video scales to fit, no scrolling */
   .modal .box.wide { width:98vw; height:96vh; max-height:96vh; padding:10px 12px; display:flex; flex-direction:column; overflow:hidden; }
