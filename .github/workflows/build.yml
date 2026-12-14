@@ -18,9 +18,9 @@ jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
 
@@ -76,7 +76,7 @@ jobs:
           Copy-Item LICENSES-dl/* "$pkg/LICENSES/"
           Compress-Archive "$pkg/*" dist/ADB-Management-Panel-win64.zip
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ADB-Management-Panel-win64
           path: dist/ADB-Management-Panel/
