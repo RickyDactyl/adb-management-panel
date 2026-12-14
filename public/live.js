@@ -238,6 +238,8 @@ function renderGrid(force) {
   }
 }
 // Same details as the Devices table, refreshed with every state update.
+const ICON_BATT = '<svg class="ic" viewBox="0 0 16 10" aria-label="Battery"><rect x=".75" y=".75" width="12.5" height="8.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="14" y="3" width="1.75" height="4" rx=".6" fill="currentColor"/><rect x="2.5" y="2.5" width="9" height="5" rx=".5" fill="currentColor"/></svg>';
+const ICON_TEMP = '<svg class="ic" viewBox="0 0 10 16" aria-label="Temperature"><path d="M3.25 9.6V2.5a1.75 1.75 0 0 1 3.5 0v7.1a3.25 3.25 0 1 1-3.5 0z" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="5" cy="12.25" r="1.6" fill="currentColor"/><path d="M5 11V5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
 function updateTileInfo(t) {
   const d = devBySerial(t.serial); if (!d) return;
   const m = d.metrics || {}, a = S.settings.alerts, on = online(d), sel = selected.has(t.serial);
@@ -248,8 +250,8 @@ function updateTileInfo(t) {
   const cap = $('.cap', t.el);
   cap.innerHTML = `
     <div class="row"><input type="checkbox" class="tsel" ${sel ? 'checked' : ''}><span class="nm" title="${esc(d.serial)}">${esc(d.name || d.model || d.serial)}${ip ? `<span class="ip"> - ${esc(ip)}</span>` : ''}</span>
-      <span class="sts">      ${stat('Bat', batt == null ? null : `${batt}%${m.charging ? ' ⚡' : ''}`, batt <= a.battLow ? 'bad' : batt < 40 ? 'warnc' : '')}
-      ${on ? stat('Temp', m.temp == null ? null : m.temp + '°', m.temp >= a.tempMax ? 'bad' : '') : ''}
+      <span class="sts">      ${stat(ICON_BATT, batt == null ? null : `${batt}%${m.charging ? ' ⚡' : ''}`, batt <= a.battLow ? 'bad' : batt < 40 ? 'warnc' : '')}
+      ${on ? stat(ICON_TEMP, m.temp == null ? null : m.temp + '°', m.temp >= a.tempMax ? 'bad' : '') : ''}
       ${on ? stat('CPU', m.cpu == null ? null : m.cpu + '%') : ''}
       ${on ? stat('RAM', m.mem == null ? null : m.mem + '%') : ''}
       ${on ? stat('Disk', m.storage == null ? null : m.storage + '%', m.storage !== undefined && 100 - m.storage <= a.storageLowPct ? 'bad' : '') : ''}
