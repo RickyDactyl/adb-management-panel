@@ -245,17 +245,17 @@ function updateTileInfo(t) {
   const ip = d.transport === 'wifi' ? d.serial.split(':')[0] : d.ip || '';
   const stat = (label, v, cls = '') => (v == null || v === '' ? '' : `<span class="st"><span class="dim">${label}</span> <b class="${cls}">${v}</b></span>`);
   t.el.classList.toggle('sel', sel);
-  $('.cap', t.el).innerHTML = `
+  const cap = $('.cap', t.el);
+  cap.innerHTML = `
     <div class="row"><input type="checkbox" class="tsel" ${sel ? 'checked' : ''}><span class="nm" title="${esc(d.serial)}">${esc(d.name || d.model || d.serial)}${ip ? `<span class="ip"> - ${esc(ip)}</span>` : ''}</span>
-      <span class="pill s-${esc(d.state)}">${esc(on ? 'online' : d.state)}</span><span class="t-${d.transport}">${d.transport === 'wifi' ? 'Wi-Fi' : 'USB'}</span>${alertsOf(d).map((x) => `<span class="pill s-fail">${x}</span>`).join('')}</div>
-    <div class="row stats">
-      ${stat('Batt', batt == null ? null : `${batt}%${m.charging ? ' ⚡' : ''}`, batt <= a.battLow ? 'bad' : batt < 40 ? 'warnc' : '')}
+      <span class="sts">      ${stat('Bat', batt == null ? null : `${batt}%${m.charging ? ' ⚡' : ''}`, batt <= a.battLow ? 'bad' : batt < 40 ? 'warnc' : '')}
       ${on ? stat('Temp', m.temp == null ? null : m.temp + '°', m.temp >= a.tempMax ? 'bad' : '') : ''}
       ${on ? stat('CPU', m.cpu == null ? null : m.cpu + '%') : ''}
       ${on ? stat('RAM', m.mem == null ? null : m.mem + '%') : ''}
-      ${on ? stat('Storage', m.storage == null ? null : m.storage + '%', m.storage !== undefined && 100 - m.storage <= a.storageLowPct ? 'bad' : '') : ''}
+      ${on ? stat('Disk', m.storage == null ? null : m.storage + '%', m.storage !== undefined && 100 - m.storage <= a.storageLowPct ? 'bad' : '') : ''}
       ${on ? stat('Up', m.uptime == null ? null : fmtDur(m.uptime)) : ''}
-    </div>`;
+      </span><span class="end"><span class="pill s-${esc(d.state)}">${esc(on ? 'online' : d.state)}</span><span class="t-${d.transport}">${d.transport === 'wifi' ? 'Wi-Fi' : 'USB'}</span>${alertsOf(d).map((x) => `<span class="pill s-fail">${x}</span>`).join('')}</span></div>`;
+  cap.title = cap.innerText.replace(/\s*\n\s*/g, '  ');
 }
 $('#gridTag').onchange = () => { gridPage = 0; renderGrid(); };
 const useVideo = () => $('#gridMode').value === 'video' && canDecode();
