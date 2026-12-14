@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADB Farm Panel</title>
+<style>
+  :root { --bg:#0f1115; --panel:#171a21; --panel2:#1d212b; --line:#262b36; --text:#e6e8ee; --dim:#8b93a7; --acc:#3b82f6; --ok:#22c55e; --warn:#f59e0b; --bad:#ef4444; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.4 system-ui, -apple-system, Segoe UI, sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; align-items:center; gap:10px; padding:12px 18px; border-bottom:1px solid var(--line); background:var(--panel); flex-wrap:wrap; }
+  h1 { font-size:17px; margin:0 8px 0 0; }
+  h3 { margin:18px 0 8px; font-size:14px; } h3:first-child { margin-top:0; }
+  button, input, select, textarea { font:inherit; color:var(--text); background:var(--panel2); border:1px solid var(--line); border-radius:7px; padding:6px 11px; }
+  textarea { font-family:ui-monospace, Consolas, monospace; font-size:12px; width:100%; }
+  button { cursor:pointer; white-space:nowrap; } button:hover { border-color:#3a4252; } button:disabled { opacity:.5; cursor:default; }
+  button.primary { background:var(--acc); border-color:var(--acc); font-weight:600; }
+  button.big { padding:9px 16px; font-size:15px; }
+  button.danger { color:#fca5a5; } button.sm { padding:3px 8px; font-size:12px; }
+  .grow { flex:1; }
+  label.tog { display:inline-flex; align-items:center; gap:6px; color:var(--dim); cursor:pointer; user-select:none; }
+  nav { display:flex; gap:2px; padding:0 18px; border-bottom:1px solid var(--line); background:var(--panel); overflow-x:auto; }
+  nav button { background:none; border:none; border-bottom:2px solid transparent; border-radius:0; padding:10px 12px; color:var(--dim); }
+  nav button.on { color:var(--text); border-bottom-color:var(--acc); }
+  main { padding:14px 18px 60px; }
+  .page { display:none; } .page.on { display:block; }
+  .stats { display:flex; gap:10px; margin-bottom:12px; flex-wrap:wrap; }
+  .stat { background:var(--panel); border:1px solid var(--line); border-radius:9px; padding:8px 14px; min-width:105px; }
+  .stat b { display:block; font-size:21px; } .stat span { color:var(--dim); font-size:12px; }
+  .bar { display:flex; gap:7px; align-items:center; margin-bottom:10px; flex-wrap:wrap; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:9px; padding:14px; margin-bottom:12px; }
+  .cols { display:grid; grid-template-columns:repeat(auto-fit, minmax(380px, 1fr)); gap:12px; }
+  table { width:100%; border-collapse:collapse; background:var(--panel); border:1px solid var(--line); border-radius:9px; overflow:hidden; }
+  th, td { padding:7px 9px; border-bottom:1px solid var(--line); text-align:left; white-space:nowrap; }
+  th { color:var(--dim); font-weight:500; font-size:12px; text-transform:uppercase; letter-spacing:.03em; }
+  tr:last-child td { border-bottom:none; }
+  tbody tr:hover td { background:#1b1f28; }
+  .scroll { overflow-x:auto; }
+  .pill { display:inline-block; padding:1px 8px; border-radius:99px; font-size:12px; }
+  .s-device, .s-ok, .s-done { background:#14361f; color:#86efac; } .s-unauthorized, .s-running, .s-pending { background:#3d2e0a; color:#fcd34d; }
+  .s-offline, .s-disconnected, .s-fail { background:#3a1517; color:#fca5a5; } .s-skipped { background:#2a2e38; color:var(--dim); }
+  .tag { display:inline-block; padding:0 7px; margin-right:3px; border-radius:5px; background:#232a3a; color:#a5b4fc; font-size:12px; cursor:pointer; }
+  .t-usb { color:#c4b5fd; } .t-wifi { color:#7dd3fc; }
+  .dim { color:var(--dim); } .bad { color:var(--bad); } .warnc { color:var(--warn); } .okc { color:var(--ok); }
+  .link { color:#93c5fd; cursor:pointer; }
+  .mono { font-family:ui-monospace, Consolas, monospace; font-size:12px; }
+  #log { margin-top:14px; background:var(--panel); border:1px solid var(--line); border-radius:9px; padding:10px; height:150px; overflow:auto; }
+  .logline.error { color:#fca5a5; } .logline.warn { color:#fcd34d; }
+  .modal { position:fixed; inset:0; background:#000b; display:none; align-items:center; justify-content:center; z-index:9; }
+  .modal.on { display:flex; }
+  .modal .box { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px; width:min(1100px, 95vw); max-height:94vh; overflow:auto; }
+  .modal .head { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:10px; }
+  pre { background:#0b0d11; padding:9px; border-radius:6px; white-space:pre-wrap; word-break:break-all; max-height:50vh; overflow:auto; font-size:12px; margin:4px 0 10px; }
+  #toast { position:fixed; bottom:18px; right:18px; background:#1f2430; border:1px solid var(--line); padding:10px 14px; border-radius:8px; display:none; max-width:440px; z-index:20; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(var(--tile, 180px), 1fr)); gap:10px; }
+  .tile { background:var(--panel); border:1px solid var(--line); border-radius:9px; overflow:hidden; position:relative; }
+  .tile.sel { border-color:var(--acc); box-shadow:0 0 0 1px var(--acc); }
+  .tile canvas, .tile img { width:100%; display:block; background:#000; cursor:pointer; aspect-ratio:9/19; object-fit:contain; }
+  .tile { align-self:start; }
+  .tile .cap { display:flex; align-items:center; gap:6px; padding:5px 7px; font-size:12px; }
+  .tile .cap span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; }
+  /* live control window: fills the screen, video scales to fit, no scrolling */
+  .modal .box.wide { width:98vw; height:96vh; max-height:96vh; padding:10px 12px; display:flex; flex-direction:column; overflow:hidden; }
+  .modal .box.wide .head { margin-bottom:6px; }
+  .modal .box.wide #mBody { flex:1; min-height:0; }
+  .livewrap { display:flex; gap:12px; height:100%; }
+  .livestage { flex:1; min-width:0; min-height:0; display:flex; align-items:center; justify-content:center; }
+  #liveCanvas { background:#000; cursor:crosshair; touch-action:none; border-radius:6px; }
+  .side { display:flex; flex-direction:column; gap:6px; width:230px; flex:none; overflow-y:auto; }
+  .charts { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:10px; }
+  .chart { background:var(--panel2); border-radius:8px; padding:8px 10px; position:relative; }
+  .chart .t { font-size:12px; color:var(--dim); display:flex; justify-content:space-between; }
+  .chart .t b { color:var(--text); font-weight:600; }
+  .chart svg { width:100%; height:auto; display:block; }
+  .tip { position:absolute; pointer-events:none; background:#0b0d11; border:1px solid var(--line); padding:3px 7px; border-radius:5px; font-size:12px; display:none; white-space:nowrap; }
+  .form { display:grid; grid-template-columns:170px 1fr; gap:8px 12px; align-items:center; }
+  .form input[type=text], .form input[type=number], .form input[type=password], .form select { width:100%; }
+  .filelist td { cursor:default; } .filelist .dir { color:#93c5fd; cursor:pointer; }
+  #logcatOut { height:62vh; overflow:auto; background:#0b0d11; border-radius:8px; padding:8px; font:12px/1.45 ui-monospace, Consolas, monospace; white-space:pre; }
+  .lc-E, .lc-F { color:#fca5a5; } .lc-W { color:#fcd34d; } .lc-D, .lc-V { color:#8b93a7; }
+  .qr { background:#fff; padding:8px; border-radius:8px; display:inline-block; }
+  .banner { background:#3a1517; border:1px solid #5b2226; color:#fecaca; padding:8px 12px; border-radius:8px; margin-bottom:10px; display:none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>ADB Farm Panel</h1>
+  <button id="qc" class="primary big" title="Switch every USB-plugged phone to wireless ADB">⚡ Quick Connect USB</button>
+  <label class="tog"><input type="checkbox" id="autoQC"> Auto quick connect</label>
+  <label class="tog"><input type="checkbox" id="autoRC"> Auto reconnect</label>
+  <span class="grow"></span>
+  <input type="text" id="addr" placeholder="192.168.1.50:5555" style="width:165px">
+  <button id="connectBtn">Connect IP</button>
+  <button id="pairBtn">Pair Android 11+</button>
+  <button id="reconnectBtn">Reconnect saved</button>
+</header>
+<nav id="nav">
+  <button data-page="devices" class="on">Devices</button>
+  <button data-page="screens">Screens</button>
+  <button data-page="apps">Apps</button>
+  <button data-page="files">Files</button>
+  <button data-page="apks">APK library</button>
+  <button data-page="automation">Automation</button>
+  <button data-page="logs">Logcat & crashes</button>
+  <button data-page="tasks">Tasks <span id="taskBadge" class="pill s-running" style="display:none"></span></button>
+  <button data-page="audit">Audit log</button>
+  <button data-page="settings">Settings</button>
+</nav>
+<main>
+  <div class="banner" id="adbBanner"></div>
+
+  <!-- DEVICES -->
+  <section class="page on" id="page-devices">
+    <div class="stats">
+      <div class="stat"><b id="sTotal">0</b><span>Total</span></div>
+      <div class="stat"><b id="sWifi">0</b><span>Wireless online</span></div>
+      <div class="stat"><b id="sUsb">0</b><span>USB</span></div>
+      <div class="stat"><b id="sOff">0</b><span>Offline</span></div>
+      <div class="stat"><b id="sUnauth">0</b><span>Unauthorized</span></div>
+      <div class="stat"><b id="sHot">0</b><span>Alerts now</span></div>
+    </div>
+    <div class="bar">
+      <input type="text" id="filter" placeholder="Filter name, model, IP, tag…" style="min-width:200px">
+      <select id="stateFilter"><option value="">All</option><option value="online">Online</option><option value="wifi">Wireless</option><option value="usb">USB</option><option value="down">Offline</option><option value="alert">Has alert</option></select>
+      <select id="tagFilter"><option value="">All tags</option></select>
+      <span class="dim" id="selCount">0 selected</span>
+      <button id="selTag" class="sm">Select tag…</button>
+      <button id="selNone" class="sm">Clear</button>
+    </div>
+    <div class="bar">
+      <select id="presetRun"><option value="">Run preset…</option></select>
+      <button data-bulk="shell">Shell</button>
+      <button data-bulk="script">Script</button>
+      <button data-bulk="install">Install APK</button>
+      <button data-bulk="push">Push file</button>
+      <button data-bulk="setup">New phone setup</button>
+      <button data-bulk="cleanup">Clear caches</button>
+      <button data-bulk="tags">Tags</button>
+      <button data-bulk="mirror">Live + mirror</button>
+      <button data-bulk="reboot">Reboot</button>
+      <button data-bulk="disconnect">Disconnect</button>
+      <button data-bulk="forget" class="danger">Forget</button>
+      <input type="file" id="fileInput" hidden>
+    </div>
+    <div class="scroll"><table>
+      <thead><tr>
+        <th><input type="checkbox" id="all"></th><th>Name</th><th>Tags</th><th>Status</th><th>Link</th><th>Serial / address</th>
+        <th>Model</th><th>Android</th><th>Battery</th><th>Temp</th><th>CPU</th><th>RAM</th><th>Storage</th><th>Wi-Fi</th><th>Uptime</th><th>Drops 24h</th><th>Actions</th>
+      </tr></thead>
+      <tbody id="rows"><tr><td colspan="17" class="dim">Loading…</td></tr></tbody>
+    </table></div>
+    <div id="log" class="mono"></div>
+  </section>
+
+  <!-- SCREENS -->
+  <section class="page" id="page-screens">
+    <div class="bar">
+      <select id="gridTag"><option value="">All online</option></select>
+      <label class="tog">Tile size <input type="range" id="tileSize" min="120" max="360" value="180"></label>
+      <select id="gridMode"><option value="video">Live video (scrcpy)</option><option value="shot">Screenshots</option></select>
+      <label class="tog" id="shotIntWrap" style="display:none">Every <input type="number" id="shotInt" min="1" max="86400" value="10" style="width:75px">
+        <select id="shotUnit"><option value="1" selected>seconds</option><option value="60">minutes</option><option value="3600">hours</option></select></label>
+      <label class="tog">Per page <select id="gridPage"><option>12</option><option selected>24</option><option>48</option><option>96</option></select></label>
+      <button id="gridPrev" class="sm">‹</button><span id="gridPageLbl" class="dim"></span><button id="gridNext" class="sm">›</button>
+      <span class="dim">Click a screen to control it. Tick boxes pick mirror targets.</span>
+    </div>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <!-- APPS -->
+  <section class="page" id="page-apps">
+    <div class="bar">
+      <select id="appsDevice"></select>
+      <label class="tog"><input type="checkbox" id="appsAll"> include system apps</label>
+      <input type="text" id="appsFilter" placeholder="Filter packages…">
+      <button id="appsLoad">Load</button>
+      <span class="dim">Actions apply to the selected devices on the Devices tab, or this device if none are selected.</span>
+    </div>
+    <div class="scroll"><table><thead><tr><th>Package</th><th>State</th><th>Actions</th></tr></thead><tbody id="appsRows"><tr><td colspan="3" class="dim">Pick a device and press Load.</td></tr></tbody></table></div>
+  </section>
+
+  <!-- FILES -->
+  <section class="page" id="page-files">
+    <div class="bar">
+      <select id="filesDevice"></select>
+      <input type="text" id="filesPath" value="/sdcard" style="min-width:320px">
+      <button id="filesGo">Open</button><button id="filesUp">Up</button><button id="filesMkdir">New folder</button><button id="filesPush">Upload here</button>
+      <label class="tog"><input type="checkbox" id="filesPushSel"> upload to all selected devices</label>
+    </div>
+    <div class="scroll"><table class="filelist"><thead><tr><th>Name</th><th>Size</th><th>Modified</th><th>Perms</th><th></th></tr></thead><tbody id="filesRows"></tbody></table></div>
+  </section>
+
+  <!-- APKS -->
+  <section class="page" id="page-apks">
+    <div class="bar"><button id="apkUpload" class="primary">Upload APK</button><span class="dim">Package and version are read from the APK.</span></div>
+    <div class="scroll"><table><thead><tr><th>Label</th><th>Package</th><th>Version</th><th>Size</th><th>Added</th><th>Actions</th></tr></thead><tbody id="apkRows"></tbody></table></div>
+    <div class="card" style="margin-top:12px" id="rolloutCard">
+      <h3>Staged rollout</h3>
+      <div class="form">
+        <span>APK</span><select id="roApk"></select>
+        <span>Stages, in order</span><input type="text" id="roStages" placeholder="tag names, comma separated, e.g. canary, rackA, rackB. Leave empty for all devices">
+        <span>Halt if a stage fails over</span><span><input type="number" id="roFail" value="20" style="width:80px"> %</span>
+        <span>Allow downgrade</span><label class="tog"><input type="checkbox" id="roDown"> for rolling back to an older version</label>
+      </div>
+      <div class="bar" style="margin-top:10px"><button id="roStart" class="primary">Start rollout</button><button id="roVersions">Show installed versions</button></div>
+      <div id="roVersionsOut"></div>
+    </div>
+  </section>
+
+  <!-- AUTOMATION -->
+  <section class="page" id="page-automation">
+    <div class="cols">
+      <div class="card"><h3>Command presets</h3><div id="presetList"></div>
+        <div class="bar" style="margin-top:8px"><input type="text" id="prName" placeholder="Name" style="width:120px"><input type="text" id="prCmd" placeholder="shell command" class="grow"><button id="prAdd">Add</button></div></div>
+      <div class="card"><h3>App watchdog</h3><div class="dim" style="margin-bottom:8px">Checks every 30 s. Restarts the app if it is not running or not responding, saves a crash log, and alerts.</div>
+        <div id="watchList"></div>
+        <div class="bar" style="margin-top:8px"><input type="text" id="wPkg" placeholder="com.example.app" class="grow"><input type="text" id="wTags" placeholder="tags, empty = all" style="width:140px"><button id="wAdd">Add</button></div></div>
+    </div>
+    <div class="card"><h3>Scheduled jobs</h3>
+      <div class="scroll"><table><thead><tr><th>On</th><th>Name</th><th>Action</th><th>Target</th><th>Schedule</th><th>Next run</th><th>Last run</th><th></th></tr></thead><tbody id="jobRows"></tbody></table></div>
+      <h3>New job</h3>
+      <div class="form">
+        <span>Name</span><input type="text" id="jName">
+        <span>Action</span><span class="bar" style="margin:0"><select id="jAction"><option value="shell">Shell command</option><option value="preset">Preset</option><option value="reboot">Reboot</option><option value="cleanup">Clear caches</option><option value="install">Install APK from library</option><option value="setup">New phone setup</option></select>
+          <input type="text" id="jCmd" placeholder="command" class="grow"><select id="jPreset" style="display:none"></select><select id="jApk" style="display:none"></select></span>
+        <span>Target</span><span class="bar" style="margin:0"><select id="jTarget"><option value="all">All online devices</option><option value="tags">Devices with tags</option></select><input type="text" id="jTags" placeholder="tags, comma separated" style="display:none"></span>
+        <span>Schedule</span><span class="bar" style="margin:0"><select id="jSched"><option value="daily">Daily at</option><option value="interval">Every N minutes</option></select>
+          <input type="time" id="jTime" value="04:00"><input type="number" id="jMin" value="60" style="width:90px;display:none">
+          <span id="jDays"></span></span>
+      </div>
+      <div class="bar" style="margin-top:10px"><button id="jAdd" class="primary">Save job</button></div>
+    </div>
+  </section>
+
+  <!-- LOGS -->
+  <section class="page" id="page-logs">
+    <div class="bar">
+      <select id="lcDevice"></select>
+      <select id="lcLevel"><option value="V">Verbose</option><option value="D">Debug</option><option value="I">Info</option><option value="W" selected>Warn</option><option value="E">Error</option></select>
+      <input type="text" id="lcFilter" placeholder="filter text, e.g. tag or package">
+      <button id="lcStart" class="primary">Start</button><button id="lcStop">Stop</button><button id="lcClear">Clear on device</button><button id="lcSave">Save crash log</button>
+      <label class="tog"><input type="checkbox" id="lcFollow" checked> follow</label>
+    </div>
+    <div id="logcatOut"></div>
+    <h3>Saved crash logs</h3>
+    <div class="scroll"><table><thead><tr><th>File</th><th>Size</th><th></th></tr></thead><tbody id="crashRows"></tbody></table></div>
+  </section>
+
+  <!-- TASKS -->
+  <section class="page" id="page-tasks">
+    <div class="scroll"><table><thead><tr><th>#</th><th>Task</th><th>By</th><th>Started</th><th>Progress</th><th>Status</th></tr></thead><tbody id="taskRows"></tbody></table></div>
+  </section>
+
+  <!-- AUDIT -->
+  <section class="page" id="page-audit">
+    <div class="bar"><input type="text" id="auditQ" placeholder="Search action, device, IP, command…" style="min-width:300px"><button id="auditGo">Search</button><button id="auditMore">Older</button><span class="dim" id="auditInfo"></span></div>
+    <div class="scroll"><table><thead><tr><th>Time</th><th>Who</th><th>Action</th><th>Result</th><th>Details</th></tr></thead><tbody id="auditRows"></tbody></table></div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section class="page" id="page-settings">
+    <div class="cols">
+      <div class="card"><h3>Alerts</h3>
+        <div class="form">
+          <span>Send on</span><span id="alEvents"></span>
+          <span>Dropped after</span><span><input type="number" id="alDrop" style="width:80px"> seconds offline</span>
+          <span>Overheat at</span><span><input type="number" id="alTemp" style="width:80px"> °C battery</span>
+          <span>Low battery at</span><span><input type="number" id="alBatt" style="width:80px"> % while not charging</span>
+          <span>Low storage at</span><span><input type="number" id="alStore" style="width:80px"> % free</span>
+          <span>Repeat at most every</span><span><input type="number" id="alCool" style="width:80px"> minutes per device</span>
+        </div>
+        <h3>Webhooks</h3><div id="hookList"></div>
+        <div class="bar"><select id="hookType"><option value="discord">Discord</option><option value="slack">Slack</option><option value="generic">Generic JSON</option></select><input type="text" id="hookUrl" placeholder="https://…" class="grow"><button id="hookAdd">Add</button></div>
+        <h3>Email</h3>
+        <div class="form">
+          <span>Enabled</span><input type="checkbox" id="emOn">
+          <span>SMTP host</span><input type="text" id="emHost" placeholder="smtp.gmail.com">
+          <span>Port / TLS</span><span class="bar" style="margin:0"><input type="number" id="emPort" style="width:90px"><label class="tog"><input type="checkbox" id="emSecure"> implicit TLS, port 465. Off = STARTTLS</label></span>
+          <span>Username</span><input type="text" id="emUser">
+          <span>Password</span><input type="password" id="emPass" placeholder="app password">
+          <span>From</span><input type="text" id="emFrom">
+          <span>To</span><input type="text" id="emTo" placeholder="a@x.com, b@y.com">
+        </div>
+        <div class="bar" style="margin-top:10px"><button id="alSave" class="primary">Save alerts</button><button id="alTest">Send test alert</button></div>
+      </div>
+      <div>
+        <div class="card"><h3>New phone setup profile</h3>
+          <div class="form">
+            <span>Screen timeout</span><span><input type="number" id="suTimeout" style="width:90px"> seconds</span>
+            <span>Stay awake charging</span><input type="checkbox" id="suAwake">
+            <span>Lowest brightness</span><input type="checkbox" id="suBright">
+            <span>Animations off</span><input type="checkbox" id="suAnim">
+            <span>Install APKs</span><div id="suApks" class="dim"></div>
+            <span>Extra commands</span><textarea id="suExtra" rows="3" placeholder="one shell command per line"></textarea>
+          </div>
+          <div class="bar" style="margin-top:10px"><button id="suSave" class="primary">Save profile</button></div>
+        </div>
+        <div class="card"><h3>Charge limit</h3>
+          <div class="dim" style="margin-bottom:8px">Needs a phone that exposes a charging switch, usually rooted. Commands differ by model; the defaults fit many Qualcomm phones.</div>
+          <div class="form">
+            <span>Enabled</span><input type="checkbox" id="chOn">
+            <span>Stop charging at</span><span><input type="number" id="chStop" style="width:80px"> %</span>
+            <span>Resume at</span><span><input type="number" id="chStart" style="width:80px"> %</span>
+            <span>Run as root</span><input type="checkbox" id="chSu">
+            <span>Stop command</span><input type="text" id="chStopCmd">
+            <span>Resume command</span><input type="text" id="chStartCmd">
+          </div>
+          <div class="bar" style="margin-top:10px"><button id="chSave" class="primary">Save</button></div>
+        </div>
+        <div class="card"><h3>Monitoring</h3>
+          <div class="form"><span>Sample stats every</span><span><input type="number" id="mInt" style="width:80px"> seconds. 24 h of history is kept.</span></div>
+          <div class="bar" style="margin-top:10px"><button id="mSave" class="primary">Save</button></div>
+          <h3>adb server</h3>
+          <div id="mdnsInfo" class="dim">Checking mDNS…</div>
+          <div class="bar" style="margin-top:8px"><button id="adbRestart" class="danger">Restart adb with mDNS</button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="modal" id="modal"><div class="box"><div class="head"><b id="mTitle"></b><span class="grow"></span><span id="mExtra"></span><button id="mClose">Close</button></div><div id="mBody"></div></div></div>
+<div id="toast"></div>
+<script src="app.js"></script>
+<script src="live.js"></script>
+<script src="pages.js"></script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+{
+  "name": "adb-management-panel",
+  "version": "1.0.0",
+  "description": "Self-hosted web panel for managing many Android phones over ADB",
+  "license": "MIT",
+  "private": true,
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "build": "node build/build.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "postject": "^1.0.0-alpha.6"
+  }
+}

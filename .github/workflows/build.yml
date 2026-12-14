@@ -1,0 +1,88 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  SCRCPY_VERSION: '3.1'
+  SCRCPY_SERVER_SHA256: '958f0944a62f23b1f33a16e9eb14844c1a04b882ca175a738c16d23cb22b86c0'
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - run: npm ci
+
+      - name: Check source
+        run: |
+          node --check server.js
+          Get-ChildItem lib/*.js, public/*.js, build/*.js | ForEach-Object { node --check $_.FullName; if ($LASTEXITCODE) { exit 1 } }
+
+      - name: Download adb and scrcpy-server
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force tools, LICENSES-dl | Out-Null
+          Invoke-WebRequest https://dl.google.com/android/repository/platform-tools-latest-windows.zip -OutFile platform-tools.zip
+          Expand-Archive platform-tools.zip -DestinationPath pt
+          Copy-Item pt/platform-tools/adb.exe, pt/platform-tools/AdbWinApi.dll, pt/platform-tools/AdbWinUsbApi.dll tools/
+          Copy-Item pt/platform-tools/NOTICE.txt LICENSES-dl/android-platform-tools-NOTICE.txt
+          $v = $env:SCRCPY_VERSION
+          Invoke-WebRequest "https://github.com/Genymobile/scrcpy/releases/download/v$v/scrcpy-server-v$v" -OutFile tools/scrcpy-server
+          $h = (Get-FileHash tools/scrcpy-server -Algorithm SHA256).Hash.ToLower()
+          if ($h -ne $env:SCRCPY_SERVER_SHA256) { throw "scrcpy-server checksum mismatch: $h" }
+          Invoke-WebRequest "https://raw.githubusercontent.com/Genymobile/scrcpy/v$v/LICENSE" -OutFile LICENSES-dl/scrcpy-LICENSE.txt
+          $nv = node -p process.version
+          Invoke-WebRequest "https://raw.githubusercontent.com/nodejs/node/$nv/LICENSE" -OutFile LICENSES-dl/nodejs-LICENSE.txt
+
+      - name: Build exe
+        run: node build/build.js --tools tools --scrcpy-version $env:SCRCPY_VERSION
+
+      - name: Smoke test exe
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:PORT = '8499'; $env:OPEN_BROWSER = '0'; $env:DATA_DIR = "$env:RUNNER_TEMP/paneldata"
+          $p = Start-Process dist/ADB-Management-Panel.exe -PassThru -RedirectStandardOutput out.log -RedirectStandardError err.log
+          $ok = $false
+          for ($i = 0; $i -lt 30 -and -not $ok; $i++) { Start-Sleep 1; try { $r = Invoke-WebRequest http://127.0.0.1:8499/ -UseBasicParsing; $ok = $r.Content -match 'ADB Farm Panel' } catch {} }
+          $state = Invoke-RestMethod http://127.0.0.1:8499/api/state
+          Stop-Process $p -Force
+          Get-Content out.log, err.log
+          if (-not $ok) { throw 'panel page did not load' }
+          if (-not $state.scrcpy) { throw 'scrcpy-server not available in exe' }
+          if (-not (Test-Path "$env:RUNNER_TEMP/paneldata/bin/scrcpy-server")) { throw 'bundled scrcpy-server was not unpacked' }
+          'smoke test passed'
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $pkg = 'dist/ADB-Management-Panel'
+          New-Item -ItemType Directory -Force "$pkg/LICENSES" | Out-Null
+          Copy-Item dist/ADB-Management-Panel.exe, README.md, LICENSE, config.example.json $pkg/
+          Copy-Item LICENSES-dl/* "$pkg/LICENSES/"
+          Compress-Archive "$pkg/*" dist/ADB-Management-Panel-win64.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ADB-Management-Panel-win64
+          path: dist/ADB-Management-Panel/
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create $env:GITHUB_REF_NAME dist/ADB-Management-Panel-win64.zip dist/ADB-Management-Panel.exe --title "ADB Management Panel $env:GITHUB_REF_NAME" --generate-notes

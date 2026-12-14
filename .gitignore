@@ -1,0 +1,8 @@
+# runtime data: phone serials, IPs, audit log, saved passwords. Never commit.
+data/
+config.json
+*.pem
+
+node_modules/
+dist/
+tools/
