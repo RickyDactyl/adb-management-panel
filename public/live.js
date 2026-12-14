@@ -218,19 +218,44 @@ function renderGrid(force) {
   $('#gridPageLbl').textContent = `page ${gridPage + 1}/${pages} · ${all.length} online`;
   const list = all.slice(gridPage * per, gridPage * per + per);
   const sig = list.map((d) => d.serial).join('|') + $('#gridMode').value + $('#tileSize').value;
-  if (sig === gridSig && !force) { for (const t of tiles.values()) { t.el.classList.toggle('sel', selected.has(t.serial)); $('input', t.el).checked = selected.has(t.serial); } return; }
+  if (sig === gridSig && !force) { for (const t of tiles.values()) updateTileInfo(t); return; }
   stopGrid(); gridSig = sig;
   $('#grid').style.setProperty('--tile', $('#tileSize').value + 'px');
   for (const d of list) {
     const el = document.createElement('div');
-    el.className = 'tile' + (selected.has(d.serial) ? ' sel' : ''); el.dataset.serial = d.serial;
-    el.innerHTML = `<canvas width="90" height="190"></canvas><div class="cap"><input type="checkbox" ${selected.has(d.serial) ? 'checked' : ''}><span title="${esc(d.serial)}">${esc(d.name || d.model || d.serial)}</span>${d.battery != null ? `<b class="${d.battery < 20 ? 'bad' : 'dim'}">${d.battery}%</b>` : ''}</div>`;
+    el.className = 'tile'; el.dataset.serial = d.serial;
+    el.innerHTML = '<canvas width="90" height="190"></canvas><div class="cap"></div>';
     $('canvas', el).onclick = () => openLive(d.serial, [...selected].filter((s) => s !== d.serial && online(devBySerial(s))));
-    $('input', el).onchange = (e) => { e.target.checked ? selected.add(d.serial) : selected.delete(d.serial); el.classList.toggle('sel', e.target.checked); render(); };
+    el.addEventListener('change', (e) => {
+      if (!e.target.matches('.tsel')) return;
+      e.target.checked ? selected.add(d.serial) : selected.delete(d.serial);
+      el.classList.toggle('sel', e.target.checked); render();
+    });
     $('#grid').appendChild(el);
     const t = { serial: d.serial, el, view: null, visible: false };
     tiles.set(d.serial, t); io.observe(el);
+    updateTileInfo(t);
   }
+}
+// Same details as the Devices table, refreshed with every state update.
+function updateTileInfo(t) {
+  const d = devBySerial(t.serial); if (!d) return;
+  const m = d.metrics || {}, a = S.settings.alerts, on = online(d), sel = selected.has(t.serial);
+  const batt = m.batt ?? d.battery;
+  const stat = (label, v, cls = '') => (v == null || v === '' ? '' : `<span class="st"><span class="dim">${label}</span> <b class="${cls}">${v}</b></span>`);
+  t.el.classList.toggle('sel', sel);
+  $('.cap', t.el).innerHTML = `
+    <div class="row"><input type="checkbox" class="tsel" ${sel ? 'checked' : ''}><span class="nm" title="${esc(d.name || d.model)}">${esc(d.name || d.model || d.serial)}</span>
+      <span class="pill s-${esc(d.state)}">${esc(on ? 'online' : d.state)}</span><span class="t-${d.transport}">${d.transport === 'wifi' ? 'Wi-Fi' : 'USB'}</span>${alertsOf(d).map((x) => `<span class="pill s-fail">${x}</span>`).join('')}</div>
+    <div class="row mono dim" title="Serial / address">${esc(d.serial)}</div>
+    <div class="row stats">
+      ${stat('Batt', batt == null ? null : `${batt}%${m.charging ? ' ⚡' : ''}`, batt <= a.battLow ? 'bad' : batt < 40 ? 'warnc' : '')}
+      ${on ? stat('Temp', m.temp == null ? null : m.temp + '°', m.temp >= a.tempMax ? 'bad' : '') : ''}
+      ${on ? stat('CPU', m.cpu == null ? null : m.cpu + '%') : ''}
+      ${on ? stat('RAM', m.mem == null ? null : m.mem + '%') : ''}
+      ${on ? stat('Storage', m.storage == null ? null : m.storage + '%', m.storage !== undefined && 100 - m.storage <= a.storageLowPct ? 'bad' : '') : ''}
+      ${on ? stat('Up', m.uptime == null ? null : fmtDur(m.uptime)) : ''}
+    </div>`;
 }
 $('#gridTag').onchange = () => { gridPage = 0; renderGrid(); };
 const useVideo = () => $('#gridMode').value === 'video' && canDecode();
